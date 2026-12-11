@@ -217,3 +217,60 @@ def test_scenario_comparison(inputs, sched):
     assert df.loc["T00", "playoff_after"] < df.loc["T00", "playoff_before"]
     assert df.loc["T00", "sb_after"] == 0
     assert df["sb_after"].sum() == pytest.approx(1.0)
+
+
+def _brute_force_alive(league, sched):
+    """Optimistic playoff check by enumerating every outcome (home win / away win / tie) of the
+    remaining games. Independent of src.elimination: it does not assume a team wins out."""
+    from itertools import product
+
+    from src.elimination import current_points
+
+    rem = np.flatnonzero(~sched.completed)
+    combos = np.array(list(product((0, 1, 2), repeat=len(rem))))  # 0 home win, 1 away win, 2 tie
+    pts = np.tile(current_points(sched), (len(combos), 1))
+    for k, g in enumerate(rem):
+        h, a = sched.home[g], sched.away[g]
+        pts[:, h] += np.select([combos[:, k] == 0, combos[:, k] == 2], [2, 1], 0)
+        pts[:, a] += np.select([combos[:, k] == 1, combos[:, k] == 2], [2, 1], 0)
+    alive = np.zeros(32, dtype=bool)
+    for t in range(32):
+        conf_divs = league.conf_divs(league.conf[t])
+        above = pts > pts[:, [t]]
+        div_rivals = [i for i in range(32) if league.div[i] == league.div[t] and i != t]
+        win_div = ~above[:, div_rivals].any(axis=1)
+        extra = sum(np.maximum(0, above[:, [i for i in league.div_teams(d) if i != t]].sum(axis=1) - 1)
+                    for d in conf_divs)
+        alive[t] = (win_div | (extra <= 2)).any()
+    return alive
+
+
+# seeds whose late-season AFC races contain teams that only the exact check can rule out
+@pytest.mark.parametrize("seed", [0, 3, 41, 55])
+def test_exact_elimination_matches_brute_force(seed):
+    from src.elimination import playoff_eliminated
+
+    rng = np.random.default_rng(seed)
+    df = full_schedule(L)
+    strength = rng.normal(0, 0.8, 32)
+    afc = [i for i, r in df.iterrows() if L.conf[L.index[r.home_team]] == 0 and L.conf[L.index[r.away_team]] == 0]
+    remaining = set(rng.choice(afc, size=10, replace=False))
+    for i, r in df.iterrows():
+        if i in remaining:
+            continue
+        d = strength[L.index[r.home_team]] - strength[L.index[r.away_team]]
+        u = rng.random()
+        if u < 0.01:
+            df.loc[i, ["home_score", "away_score"]] = [17, 17]
+        elif u < 1 / (1 + np.exp(-d)):
+            df.loc[i, ["home_score", "away_score"]] = [24, 10]
+        else:
+            df.loc[i, ["home_score", "away_score"]] = [10, 24]
+    s = Schedule.from_frame(L, df)
+    exact = playoff_eliminated(L, s)
+    assert (exact == ~_brute_force_alive(L, s)).all()
+    old = proven_eliminated(L, s)
+    assert (old <= exact).all() and (exact & ~old).any()  # strictly stronger than the old sufficient rule
+    if exact.any():  # flagged teams never reach the playoffs in simulation either
+        summ = run_simulation(sim_inputs(L, s), 1000, seed=seed, batch_size=1000, workers=1)
+        assert (summ.reach[exact, 1] == 0).all()

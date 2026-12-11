@@ -11,7 +11,8 @@ from .feature_engineering import FeatureBuilder
 from .models import ModelBundle
 from .playoffs import forced_from_schedule
 from .simulation import SimInputs
-from .standings import League, Schedule, proven_eliminated
+from .elimination import playoff_eliminated
+from .standings import League, Schedule
 
 
 @dataclass
@@ -25,6 +26,7 @@ class SeasonContext:
     post_games: pd.DataFrame
     features: pd.DataFrame  # features of reg_games
     _inputs: dict = field(default_factory=dict)
+    _eliminated: np.ndarray | None = None
 
     @property
     def season(self) -> int:
@@ -62,8 +64,11 @@ class SeasonContext:
         return inp
 
     def eliminated(self) -> np.ndarray:
-        """Teams with no path to the Super Bowl title (see standings.proven_eliminated)."""
-        out = proven_eliminated(self.league, self.sched)
+        """Teams with no path to the Super Bowl title: mathematically out of the playoffs
+        (see elimination.playoff_eliminated) or already knocked out of them."""
+        if self._eliminated is not None:
+            return self._eliminated.copy()
+        out = playoff_eliminated(self.league, self.sched)
         idx = self.league.index
         done = self.post_games[self.post_games["home_score"].notna()]
         for _, g in done.iterrows():
@@ -74,7 +79,8 @@ class SeasonContext:
             for t, i in idx.items():
                 if t not in alive:
                     out[i] = True
-        return out
+        self._eliminated = out
+        return out.copy()
 
 
 def build_context(data: DataBundle, models: ModelBundle) -> SeasonContext:

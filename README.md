@@ -214,7 +214,7 @@ model, size, seed and scenario.
 
 ## Testing and validation
 
-`python -m pytest -q` runs 36 tests: synthetic test leagues plus real nflverse data.
+`python -m pytest -q` runs 40 tests: synthetic test leagues plus real nflverse data.
 
 * **Standings and tiebreakers:** win/loss/tie math, division and conference percentages, head-to-head,
   strength of victory and schedule; two-club head-to-head; division record after a split series; the
@@ -233,7 +233,9 @@ model, size, seed and scenario.
   200%. Every probability is between 0 and 1. Forced outcomes (including forced ties) hold in every
   season, completed games are never changed, and simulated tie rates match the model. Results are
   identical for the same seed and for different worker counts.
-* **Elimination:** a test-built eliminated team has 0% playoff and title probability. Cope Mode
+* **Elimination:** the exact check matches a brute-force search over every outcome (including ties)
+  of the last ten games in four test seasons, and catches teams a simpler rule misses. A test-built
+  eliminated team has 0% playoff and title probability. Cope Mode
   stops at the configured limit for such a team. On live data, every provably eliminated team has
   0% in the simulation.
 * **Cope Mode termination:** it stops at the *first* title (checked by replaying the batches) and
@@ -290,7 +292,8 @@ skol-simulator/
 │   ├── models.py              logistic regression, XGBoost, Elo wrapper, tie and score models
 │   ├── evaluation.py          tuning, chronological backtest, metrics
 │   ├── training.py            end-to-end training pipeline
-│   ├── standings.py           league structure, vectorized standings, elimination check
+│   ├── standings.py           league structure, vectorized standings
+│   ├── elimination.py         exact mathematical elimination check
 │   ├── tiebreakers.py         official NFL tiebreaking procedures and seeding
 │   ├── playoffs.py            vectorized postseason with reseeding
 │   ├── simulation.py          batched Monte Carlo engine and aggregation
@@ -299,7 +302,7 @@ skol-simulator/
 │   ├── cope.py                Cope Mode logic
 │   └── pipeline.py            glue between data, models and simulator
 ├── scripts/                   train.py, update.py, benchmark.py
-├── tests/                     36 unit and integration tests
+├── tests/                     40 unit and integration tests
 ├── data/                      cache/ (git-ignored) and artifacts/ (daily projections)
 ├── models/                    evaluation.json (+ git-ignored model bundle)
 ├── assets/screenshots/
@@ -322,11 +325,11 @@ skol-simulator/
   remaining clubs restart at step 1 (two-club procedure if two remain). This follows the rulebook
   notes and matches all six historical seasons tested, but exotic multi-team ties are not
   exhaustively verified against nflseedR.
-* **Elimination detection** is conservative. A team is flagged *Eliminated* when a division rival is
-  guaranteed a strictly better record and at least three conference rivals that cannot all win
-  their divisions are too, or when it has been knocked out of the playoffs. Teams that are out only
-  on tiebreakers are not flagged. A team that is still alive but never won in the simulations
-  shows "≈0%", not 0%.
+* **Elimination** is mathematical, not simulated. A team is tagged *Eliminated* only when no
+  combination of remaining results (wins, losses or ties) gets it into the playoffs even with every
+  tiebreaker going its way (solved exactly with two small integer programs per team), or when it
+  has been knocked out of the playoffs. Teams that are out only on tiebreakers are not tagged, and a
+  team that never made it in the simulations but still has a path shows "≈0%" with no tag.
 * **Drought counter** counts completed seasons since a team's last Super Bowl title or, with none,
   since the franchise began (as the spec defines it for Minnesota). Super Bowls before 1999 come
   from a small historical table, since nflverse data starts in 1999.
