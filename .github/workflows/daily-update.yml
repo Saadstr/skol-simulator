@@ -1,0 +1,100 @@
+name: Daily data update
+
+on:
+  schedule:
+    - cron: "0 11 * * *" # 11:00 UTC daily, after overnight nflverse updates
+  workflow_dispatch:
+    inputs:
+      sims:
+        description: Number of simulated seasons
+        default: "100000"
+
+permissions:
+  contents: write # commit the small projection artifacts
+  issues: write # open an issue when the update fails
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore nflverse cache
+        uses: actions/cache@v4
+        with:
+          path: data/cache
+          key: nflverse-${{ github.run_id }}
+          restore-keys: nflverse-
+
+      - name: Refresh data, update Elo and features, retrain, simulate
+        run: python -m scripts.update --sims "${{ github.event.inputs.sims || '100000' }}"
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Job summary
+        if: success()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, pandas as pd
+          m = json.load(open("data/artifacts/projections.json"))
+          t = pd.read_csv("data/artifacts/projections.csv").sort_values("champion", ascending=False).head(10)
+          print(f"### SKOL Simulator update: {m['season']} season, {m['completed_games']} games played")
+          print(f"Model **{m['model']}**, {m['simulations']:,} simulations in {m['seconds']}s, data {m['data_updated']}\n")
+          print("| Team | Playoffs | Super Bowl |\n|---|---|---|")
+          for _, r in t.iterrows():
+              print(f"| {r.team} | {r.playoffs:.1%} | {r.champion:.1%} |")
+          EOF
+
+      - name: Upload prediction artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skol-predictions-${{ github.run_number }}
+          path: |
+            data/artifacts/
+            models/evaluation.json
+            models/model_bundle.joblib
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Commit small artifacts
+        if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/artifacts/projections.csv data/artifacts/projections.json models/evaluation.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Daily projections update ($(date -u +%Y-%m-%d))"
+            git push
+          fi
+
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          echo "### Daily update failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "See the failing step in [run ${{ github.run_number }}]($url). If the data refresh failed, the app keeps serving the last valid cached dataset." >> "$GITHUB_STEP_SUMMARY"
+          existing=$(gh issue list --state open --label daily-update-failure --json number --jq '.[0].number' || true)
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Failed again: $url"
+          else
+            gh label create daily-update-failure --color B60205 --force || true
+            gh issue create --title "Daily data update failed" --label daily-update-failure \
+              --body "The scheduled update failed: $url"
+          fi

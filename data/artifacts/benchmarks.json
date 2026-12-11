@@ -1,0 +1,45 @@
+{
+  "cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "cpus": 8,
+  "python": "3.14.2",
+  "season": 2026,
+  "games_remaining": 78,
+  "model": "logreg",
+  "results": [
+    {
+      "simulations": 1000,
+      "mode": "single process",
+      "seconds": 0.24,
+      "seasons_per_second": 4251,
+      "tiebreaker_path_share": 0.997
+    },
+    {
+      "simulations": 10000,
+      "mode": "single process",
+      "seconds": 2.11,
+      "seasons_per_second": 4732,
+      "tiebreaker_path_share": 0.997
+    },
+    {
+      "simulations": 100000,
+      "mode": "single process",
+      "seconds": 22.3,
+      "seasons_per_second": 4485,
+      "tiebreaker_path_share": 0.997
+    },
+    {
+      "simulations": 100000,
+      "mode": "7 processes",
+      "seconds": 8.67,
+      "seasons_per_second": 11536,
+      "tiebreaker_path_share": 0.997
+    },
+    {
+      "simulations": 1000000,
+      "mode": "7 processes",
+      "seconds": 51.29,
+      "seasons_per_second": 19498,
+      "tiebreaker_path_share": 0.997
+    }
+  ]
+}

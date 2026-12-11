@@ -1,0 +1,18 @@
+# environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# downloaded data (re-fetched automatically from nflverse)
+data/cache/
+
+# trained model binaries and large backtest dumps (reproducible with `python -m scripts.train`)
+models/*.joblib
+models/*.parquet
+
+# local tooling
+.claude/
+.DS_Store
+Thumbs.db
