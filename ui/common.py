@@ -17,6 +17,7 @@ from src.reports import team_table
 from src.simulation import SimSummary, run_simulation
 
 DEFAULT_SEED = 1961
+DEFAULT_SIMS = 10_000
 
 
 def _info_kwargs() -> dict:
@@ -32,7 +33,10 @@ def _info_kwargs() -> dict:
 INFO = _info_kwargs()
 CSS = f"""
 <style>
-  .block-container {{ padding-top: 2.2rem; max-width: 1400px; }}
+  .block-container {{ padding-top: 3.6rem; max-width: 1280px; }}
+  .skol-lead {{ color: {MUTED}; font-size: 1rem; margin: .1rem 0 1.2rem 0; }}
+  .skol-foot {{ color: {MUTED}; font-size: .8rem; border-top: 1px solid #2A2238; margin-top: 2rem;
+      padding-top: .7rem; }}
   h1, h2, h3 {{ letter-spacing: -0.01em; }}
   h1 {{ border-bottom: 2px solid {GOLD}; padding-bottom: .35rem; display: inline-block; }}
   div[data-testid="stMetric"] {{ background: {PANEL}; border: 1px solid #2A2238; border-radius: 6px;
@@ -208,13 +212,14 @@ def eliminated_badge() -> str:
     return "<span class='skol-elim'>ELIMINATED</span>"
 
 
-def sidebar_and_state() -> AppState:
-    """Render the shared sidebar and return the resolved state (stops the page on fatal errors)."""
+def app_state() -> AppState:
+    """Load data, models and settings for a page (stops the page on fatal data errors).
+
+    Model, simulation count and seed live in session state and are changed only on the
+    Data > Settings page, so the main pages stay free of modelling controls.
+    """
     if "refresh_token" not in st.session_state:
         st.session_state.refresh_token = 0
-    with st.sidebar:
-        st.markdown(f"### {APP_NAME}")
-        st.caption(TAGLINE)
     try:
         data = get_data(st.session_state.refresh_token)
     except DataUnavailableError as exc:
@@ -222,38 +227,54 @@ def sidebar_and_state() -> AppState:
         st.stop()
     models = get_models(data.data_version, data)
     ctx = get_context(data.data_version, models.evaluation.get("generated_at", ""), data, models)
-
-    with st.sidebar:
-        options = list(MODEL_NAMES)
-        pooled = models.evaluation.get("pooled", {})
-
-        def label(m):
-            ll = pooled.get(m, {}).get("log_loss")
-            star = " (default)" if m == models.default else ""
-            return f"{MODEL_NAMES[m]}{star}" + (f" · log loss {ll:.4f}" if ll else "")
-
-        model = st.selectbox("Prediction model", options, index=options.index(models.default), format_func=label,
-                             key="model")
-        n_sims = st.select_slider("Simulations", options=SIM_COUNTS, value=10_000, format_func=lambda n: f"{n:,}",
-                                  key="n_sims")
-        if n_sims >= 1_000_000:
-            st.caption("1,000,000 seasons takes a few minutes on a laptop.")
-        seed = int(st.number_input("Random seed", min_value=0, max_value=2**31 - 1, value=DEFAULT_SEED, step=1,
-                                   key="seed", help="Same seed + same settings = identical results."))
-        st.divider()
-        updated = dt.datetime.fromisoformat(data.last_updated)
-        st.markdown(
-            f"<span class='skol-note'>Season {data.current_season} · data updated "
-            f"{updated:%b %d, %Y %H:%M} UTC<br>Models trained through {models.trained_through}</span>",
-            unsafe_allow_html=True,
-        )
-        if st.button("Refresh NFL data", width="stretch"):
-            st.session_state.refresh_token += 1
-            get_data.clear()
-            st.rerun()
+    model = st.session_state.get("cfg_model")
+    if model not in MODEL_NAMES:
+        model = models.default
+    n_sims = int(st.session_state.get("cfg_sims", DEFAULT_SIMS))
+    seed = int(st.session_state.get("cfg_seed", DEFAULT_SEED))
     for w in data.warnings:
         st.warning(w)
     return AppState(data, models, ctx, model, n_sims, seed)
+
+
+def settings_panel(state: AppState) -> None:
+    """Model / simulation controls (Data > Settings page only)."""
+    options = list(MODEL_NAMES)
+    pooled = state.models.evaluation.get("pooled", {})
+
+    def label(m):
+        ll = pooled.get(m, {}).get("log_loss")
+        star = " (default)" if m == state.models.default else ""
+        return f"{MODEL_NAMES[m]}{star}" + (f" · log loss {ll:.4f}" if ll else "")
+
+    # widget keys are dropped when the user leaves the page, so seed them from the stored settings
+    for wkey, value in (("w_model", state.model), ("w_sims", state.n_sims), ("w_seed", state.seed)):
+        if wkey not in st.session_state:
+            st.session_state[wkey] = value
+    c1, c2, c3 = st.columns([2, 2, 1])
+    c1.selectbox("Prediction model", options, format_func=label, key="w_model")
+    c2.select_slider("Simulated seasons", options=SIM_COUNTS, format_func=lambda n: f"{n:,}", key="w_sims")
+    c3.number_input("Random seed", min_value=0, max_value=2**31 - 1, step=1, key="w_seed",
+                    help="Same seed + same settings = identical results.")
+    st.session_state.cfg_model = st.session_state.w_model
+    st.session_state.cfg_sims = int(st.session_state.w_sims)
+    st.session_state.cfg_seed = int(st.session_state.w_seed)
+    if st.session_state.cfg_sims >= 1_000_000:
+        st.caption("1,000,000 seasons takes about a minute on a laptop.")
+
+
+def updated_text(state: AppState) -> str:
+    return f"{dt.datetime.fromisoformat(state.data.last_updated):%b %d, %Y}"
+
+
+def footnote(state: AppState) -> None:
+    """One quiet line under the main pages: what the numbers are, and how fresh the data is."""
+    st.markdown(
+        f"<div class='skol-foot'><b>{APP_NAME}</b> · {TAGLINE}<br>Probabilities come from {state.n_sims:,} "
+        f"simulations of the rest of the {state.data.current_season} season. They are estimates, not "
+        f"guarantees. NFL data updated {updated_text(state)}. For entertainment and education only.</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def simulated_disclaimer(summary: SimSummary) -> None:

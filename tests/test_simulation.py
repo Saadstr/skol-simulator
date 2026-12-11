@@ -1,10 +1,10 @@
-"""Simulation invariants, playoffs, forced outcomes, ties, reproducibility, Copium Mode."""
+"""Simulation invariants, playoffs, forced outcomes, ties, reproducibility, Cope Mode."""
 import numpy as np
 import pandas as pd
 import pytest
 
 from helpers import full_schedule, make_league, sim_inputs
-from src.copium import copium_index, drought, simulate_until
+from src.cope import cope_index, drought, simulate_until
 from src.playoffs import no_forced, simulate_playoffs
 from src.scenarios import clean_forced, compare
 from src.simulation import forced_array, run_simulation, simulate_batch
@@ -162,7 +162,7 @@ def test_eliminated_team_never_wins(sched):
     assert not res.found and res.sims_run == 3000 and res.failures == 3000
 
 
-def test_copium_stops_at_first_title(inputs):
+def test_cope_stops_at_first_title(inputs):
     team = int(np.argsort(inputs.p_neutral.mean(axis=1))[-4])  # a good, not dominant, team
     res = simulate_until(inputs, team, max_sims=200_000, seed=5, batch_size=500)
     assert res.found
@@ -183,13 +183,13 @@ def test_copium_stops_at_first_title(inputs):
         seen += size
 
 
-def test_copium_index_and_drought():
-    assert copium_index(0.9)[1] == "This might actually be our year."
-    assert copium_index(0.6)[1] == "Cautiously delusional."
-    assert copium_index(0.3)[1] == "The annual tradition continues."
-    assert copium_index(0.15)[1] == "Advanced statistical denial."
-    assert copium_index(0.05)[1] == "Certified Minnesota sports fan."
-    assert copium_index(0.0)[0] == 100.0
+def test_cope_index_and_drought():
+    assert cope_index(0.9)[1] == "This might actually be our year."
+    assert cope_index(0.6)[1] == "Cautiously delusional."
+    assert cope_index(0.3)[1] == "The annual tradition continues."
+    assert cope_index(0.15)[1] == "Advanced statistical denial."
+    assert cope_index(0.05)[1] == "Certified Minnesota sports fan."
+    assert cope_index(0.0)[0] == 100.0
     sb = pd.DataFrame({"game_type": ["SB", "SB"], "season": [2000, 2001], "home_team": ["MIN", "BUF"],
                        "away_team": ["BUF", "MIN"], "home_score": [10.0, 30.0], "away_score": [20.0, 3.0]})
     d = drought(sb, 2002)

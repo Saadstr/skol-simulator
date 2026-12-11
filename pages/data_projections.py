@@ -3,23 +3,18 @@ import pandas as pd
 import streamlit as st
 
 from src.config import VIKINGS
-from src.models import MODEL_NAMES
 from ui import charts
-from ui.common import INFO, eliminated_badge, pct, prob_table, sidebar_and_state, simulated_disclaimer
+from ui.common import INFO, app_state, eliminated_badge, pct, prob_table, simulated_disclaimer
 
-state = sidebar_and_state()
+state = app_state()
 league = state.league
-st.title("League Overview")
+st.title("Projections")
 
 summary = state.summary()
 table = state.table()
 
-c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("Season", state.data.current_season)
-c2.metric("Next week", state.current_week or "Done")
-c3.metric("Games remaining", state.games_remaining)
-c4.metric("Simulations", f"{summary.n:,}")
-c5.metric("Model", MODEL_NAMES[state.model].split(" (")[0])
+st.markdown("<div class='skol-lead'>Every simulated outcome for every team, with Monte Carlo error margins."
+            "</div>", unsafe_allow_html=True)
 simulated_disclaimer(summary)
 
 # ----------------------------------------------------------------------------- filters
@@ -36,9 +31,7 @@ if div_sel:
 if team_sel:
     view = view[view["team"].isin(team_sel)]
 
-tab_proj, tab_now, tab_pic, tab_div, tab_match = st.tabs(
-    ["Projections", "Current standings", "Playoff picture", "Division races", "Matchups"]
-)
+tab_proj, tab_pic, tab_div, tab_match = st.tabs(["All teams", "Seeding", "Division races", "Matchups"])
 
 with tab_proj:
     show = view.sort_values(["champion", "playoffs"], ascending=False)
@@ -73,18 +66,6 @@ with tab_proj:
                                            highlight=(VIKINGS,), top=16), width="stretch")
     b.plotly_chart(charts.probability_bars(view, "playoffs", "playoffs_se", "Playoff probability",
                                            highlight=(VIKINGS,), top=16), width="stretch")
-
-with tab_now:
-    st.caption("Actual results of completed regular-season games.")
-    cols = st.columns(2)
-    for i, d in enumerate([d for d in league.div_names if d in set(view["division_name"])]):
-        t = table[table["division_name"] == d].sort_values(["pct", "diff"], ascending=False)
-        cols[i % 2].markdown(f"**{d}**")
-        cols[i % 2].dataframe(
-            pd.DataFrame({"Team": t["name"], "W": t["w"], "L": t["l"], "T": t["t"], "Pct": t["pct"].round(3),
-                          "PF": t["pf"], "PA": t["pa"], "Diff": t["diff"]}),
-            hide_index=True, width="stretch",
-        )
 
 with tab_pic:
     st.caption("Projected seeding: each seed shows the team that holds it most often, with how often. "

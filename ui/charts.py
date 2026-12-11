@@ -30,7 +30,7 @@ def _bar_colors(teams, highlight):
 
 
 def probability_bars(df: pd.DataFrame, col: str, se_col: str | None, title: str, highlight=(VIKINGS,),
-                     top: int | None = None) -> go.Figure:
+                     top: int | None = None, labels: bool = False) -> go.Figure:
     d = df.sort_values(col, ascending=True)
     if top:
         d = d.tail(top)
@@ -40,6 +40,7 @@ def probability_bars(df: pd.DataFrame, col: str, se_col: str | None, title: str,
             x=d[col], y=d["team"], orientation="h", marker_color=_bar_colors(d["team"], highlight), error_x=err,
             customdata=np.stack([d["name"], d[col] * 100], axis=1),
             hovertemplate="<b>%{customdata[0]}</b><br>" + title + ": %{customdata[1]:.2f}%<extra></extra>",
+            text=[f"{v:.1%}" for v in d[col]] if labels else None, textposition="outside", cliponaxis=False,
         )
     )
     style(fig, height=max(300, 22 * len(d) + 60), title=title)

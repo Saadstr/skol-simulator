@@ -5,9 +5,9 @@ from src.config import XGB_TUNE_VALID_SEASONS
 from src.feature_engineering import FEATURE_LABELS
 from src.models import MODEL_NAMES
 from ui import charts
-from ui.common import sidebar_and_state
+from ui.common import app_state
 
-state = sidebar_and_state()
+state = app_state()
 ev = state.models.evaluation
 models = ["elo", "logreg", "xgboost", "ensemble"]
 seasons = ev["complete_backtest_seasons"]

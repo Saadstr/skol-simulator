@@ -1,4 +1,4 @@
-"""Vikings Copium Mode.
+"""Vikings Cope Mode.
 
 Entertainment layer on top of the unmodified simulator. It never changes a
 probability: it simply keeps drawing independent seasons from the selected model
@@ -26,13 +26,13 @@ LOADING_MESSAGES = [
     "Attempting to overcome decades of organizational trauma...",
     "Statistically significant disappointment detected.",
     "Increasing sample size. Not expectations.",
-    "Running advanced copium algorithms...",
+    "Running advanced cope algorithms...",
     "Searching for a timeline where everything goes right...",
     "The probability model has requested emotional support.",
     "This is why we can't have nice things.",
 ]
 
-COPIUM_LEVELS = [
+COPE_LEVELS = [
     (25, "This might actually be our year."),
     (50, "Cautiously delusional."),
     (75, "The annual tradition continues."),
@@ -47,7 +47,7 @@ REALITY_CHECK = (
 
 
 @dataclass
-class CopiumResult:
+class CopeResult:
     found: bool
     sims_run: int  # seasons examined up to and including the first title
     failures: int  # seasons without a title before it (the Emotional Damage Counter)
@@ -55,17 +55,17 @@ class CopiumResult:
     max_sims: int
 
 
-def copium_index(sb_prob: float) -> tuple[float, str]:
+def cope_index(sb_prob: float) -> tuple[float, str]:
     """Entertainment-only: 100 minus the Super Bowl win probability in percent."""
     idx = 100.0 - 100.0 * sb_prob
-    for upper, text in COPIUM_LEVELS:
+    for upper, text in COPE_LEVELS:
         if idx < upper:
             return idx, text
-    return idx, COPIUM_LEVELS[-1][1]
+    return idx, COPE_LEVELS[-1][1]
 
 
 def simulate_until(inputs: SimInputs, team: int, max_sims: int, seed: int | None = None,
-                   batch_size: int = 2_000, on_batch=None) -> CopiumResult:
+                   batch_size: int = 2_000, on_batch=None) -> CopeResult:
     """Draw seasons in batches until ``team`` wins the Super Bowl or ``max_sims`` is reached.
 
     Seasons are examined in order; the first title in the first batch that has one is
@@ -81,11 +81,11 @@ def simulate_until(inputs: SimInputs, team: int, max_sims: int, seed: int | None
         hits = np.flatnonzero(br.playoffs.champion == team)
         if hits.size:
             i = int(hits[0])
-            return CopiumResult(True, done + i + 1, done + i, extract_season(inputs, br, i), max_sims)
+            return CopeResult(True, done + i + 1, done + i, extract_season(inputs, br, i), max_sims)
         done += size
         if on_batch is not None and on_batch(done) is False:
             break
-    return CopiumResult(False, done, done, None, max_sims)
+    return CopeResult(False, done, done, None, max_sims)
 
 
 def drought(schedules: pd.DataFrame, current_season: int, team: str = VIKINGS) -> dict:

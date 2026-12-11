@@ -107,7 +107,7 @@ def test_live_probabilities_are_valid(season_ctx):
 
 
 def test_drought_from_real_super_bowls(real_data):
-    from src.copium import drought
+    from src.cope import drought
 
     sched, season = real_data.schedules, real_data.current_season
     last = drought(sched, season, "MIN")["last_complete"]

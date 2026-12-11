@@ -9,16 +9,13 @@ models (Elo, logistic regression, XGBoost) or their ensemble. It then plays out 
 up to 1,000,000 times, applying the official NFL tiebreaking procedures, the 14-team playoff format, and
 divisional-round reseeding. The results are playoff, seeding and Super Bowl probabilities for all 32
 teams. You can lock the outcome of any remaining game and see how every team's chances change. A
-dedicated **Copium Mode** keeps simulating until Minnesota (or any team you pick) finally wins it all,
+dedicated **Cope Mode** keeps simulating until Minnesota (or any team you pick) finally wins it all,
 without touching a single probability. Teams that can no longer win the Super Bowl are marked
 **Eliminated** in red throughout.
 
-![League overview](assets/screenshots/league_overview.jpg)
+![Overview](assets/screenshots/overview.jpg)
 
-| | |
-|---|---|
-| ![Team analysis](assets/screenshots/team_analysis.jpg) | ![What-if scenarios](assets/screenshots/scenario_builder.jpg) |
-| ![Playoff bracket](assets/screenshots/playoff_bracket.jpg) | ![Copium Mode](assets/screenshots/copium_mode.jpg) |
+![Projected bracket](assets/screenshots/bracket.jpg)
 
 ---
 
@@ -58,19 +55,24 @@ python -m scripts.update         # the daily pipeline: refresh, retrain, simulat
 
 ## Usage
 
-The sidebar controls apply to every page: **prediction model** (the default is the model with the
-best out-of-sample log loss), **number of simulations** (1,000 to 1,000,000) and a **random seed**
-(the same seed and settings always reproduce the same results). It also shows when the data was last
-refreshed, with a button to refresh it now.
+The top menu has five main pages and a **Data** menu with the detailed pages. Model choice,
+simulation count and random seed live under *Data > Settings* and apply everywhere; the defaults are
+the model with the best out-of-sample log loss, 10,000 simulated seasons and seed 1961 (the same seed
+and settings always reproduce the same results).
 
 | Page | What it shows |
 |---|---|
-| **League Overview** | Current and projected standings, playoff and Super Bowl probability rankings with 95% Monte Carlo error bars, seed-by-seed conference playoff pictures, division races, and a 32×32 matchup heatmap. Filter by conference, division or team. Eliminated teams are shown in red with an *Eliminated* tag. |
-| **Team Analysis** | Any team (default: Minnesota). Current and expected record, remaining schedule with per-game win/tie/loss probabilities, seed probabilities, the distribution of final win totals, playoff and title odds by final win total, most likely playoff opponents, and Elo history with team comparisons. |
-| **What-If Scenarios** | Lock any remaining game as *home win*, *away win* or *tie* (several at once), or use the "win out / lose out" shortcuts. Compares the original run with the conditional run: playoff, division and Super Bowl probabilities, percentage-point changes, seeding shifts, and the teams most affected. Includes a reset button. |
-| **Playoff Bracket** | The most common complete simulated bracket (with how rare it is), a separately labelled bracket built from individually most likely outcomes, and an inspector for individual simulated seasons (bracket and final standings). |
-| **Model Performance** | Backtest log loss, Brier, ROC-AUC and accuracy, calibration curves, ROC curves, season-by-season results, feature importance, and the methodology, assumptions and limitations. |
-| **Copium Mode** | Pick any team (default: Minnesota). *Simulate Until the Vikings Win* (or the Lions, Bears...), Copium Index, Championship Drought Counter, Emotional Damage Counter, and a reality check. Disabled with an explanation for eliminated teams. |
+| **Overview** | Playoff, division and Super Bowl odds for every team in the AFC or NFC, plus the Super Bowl favorites. Teams that can no longer win the Super Bowl are shown in red with an *Eliminated* tag. |
+| **Teams** | Any team (default: Minnesota): projected record, playoff/division/Super Bowl odds, remaining schedule with win chances, seed chances and the distribution of final win totals. |
+| **What If** | Pick winners (or a tie) for any remaining games, or use *Win out / Lose out*, then compare the team's odds and seed before and after, and see the other teams most affected. Results are conditional probabilities. |
+| **Bracket** | The most common complete simulated playoff bracket and its champion. |
+| **Cope Mode** | Pick any team (default: Minnesota). *Simulate Until the Vikings Win* (or the Lions, Bears...), Cope Index, Championship Drought Counter, Emotional Damage Counter and a reality check. Disabled with an explanation for eliminated teams. |
+| *Data > Projections* | Every probability for every team with 95% Monte Carlo error bars, filters, seed-by-seed conference pictures, division races and a 32×32 matchup heatmap. |
+| *Data > Standings* | Actual standings by division. |
+| *Data > Simulated Seasons* | The most common bracket (with how rare it is), a separately labelled favorite-in-every-game bracket, an inspector for individual simulated seasons, likely playoff opponents and title odds by final win total. |
+| *Data > Elo Ratings* | Elo history for up to six teams and current ratings with starting QBs. |
+| *Data > Model Performance* | Backtest log loss, Brier, ROC-AUC and accuracy, calibration and ROC curves, season-by-season results, feature importance, methodology and limitations. |
+| *Data > Settings* | Model, simulation count, seed, data freshness and a refresh button. |
 
 ## Data sources
 
@@ -231,10 +233,10 @@ model, size, seed and scenario.
   200%. Every probability is between 0 and 1. Forced outcomes (including forced ties) hold in every
   season, completed games are never changed, and simulated tie rates match the model. Results are
   identical for the same seed and for different worker counts.
-* **Elimination:** a test-built eliminated team has 0% playoff and title probability. Copium Mode
+* **Elimination:** a test-built eliminated team has 0% playoff and title probability. Cope Mode
   stops at the configured limit for such a team. On live data, every provably eliminated team has
   0% in the simulation.
-* **Copium Mode termination:** it stops at the *first* title (checked by replaying the batches) and
+* **Cope Mode termination:** it stops at the *first* title (checked by replaying the batches) and
   reports `failures = sims − 1`.
 * **Leakage:** see [Model methodology](#model-methodology).
 
@@ -278,8 +280,8 @@ are committed. On failure it posts a summary and opens or updates a `daily-updat
 ```
 skol-simulator/
 ├── app.py                     Streamlit entry point (st.navigation)
-├── pages/                     the six dashboard pages
-├── ui/                        shared sidebar/state/caching (common.py) and Plotly charts (charts.py)
+├── pages/                     five main pages and six Data pages
+├── ui/                        shared state, settings and caching (common.py) and Plotly charts (charts.py)
 ├── src/
 │   ├── config.py              constants, paths, palette
 │   ├── data_loader.py         nflverse download, caching, fallback, current standings
@@ -294,7 +296,7 @@ skol-simulator/
 │   ├── simulation.py          batched Monte Carlo engine and aggregation
 │   ├── scenarios.py           forced outcomes and comparisons
 │   ├── reports.py             tables and bracket reconstruction
-│   ├── copium.py              Copium Mode logic
+│   ├── cope.py                Cope Mode logic
 │   └── pipeline.py            glue between data, models and simulator
 ├── scripts/                   train.py, update.py, benchmark.py
 ├── tests/                     36 unit and integration tests
@@ -345,8 +347,8 @@ skol-simulator/
 ## Disclaimer
 
 SKOL Simulator is for **educational and entertainment purposes only**. All probabilities are model
-estimates from simulations, not guarantees. They are not betting advice. Copium Mode is a joke about
-being a sports fan: the Copium Index and Emotional Damage Counter are humorous statistics, not
+estimates from simulations, not guarantees. They are not betting advice. Cope Mode is a joke about
+being a sports fan: the Cope Index and Emotional Damage Counter are humorous statistics, not
 psychological measurements, and finding a simulated Vikings championship does not increase the
 probability of one occurring in real life. Unfortunately. Not affiliated with the NFL or the
 Minnesota Vikings. NFL data © its owners, provided by nflverse under their licenses.
