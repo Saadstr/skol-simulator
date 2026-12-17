@@ -1,11 +1,11 @@
 {
   "season": 2026,
-  "data_updated": "2026-12-16T20:10:44+00:00",
+  "data_updated": "2026-12-17T17:06:12+00:00",
   "completed_games": 208,
   "model": "logreg",
   "simulations": 100000,
   "seed": 1961,
-  "seconds": 8.75,
+  "seconds": 5.02,
   "trained_through": "2026-12-14",
   "checks": {
     "champion_sum": 1.0,
