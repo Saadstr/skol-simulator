@@ -1,15 +1,15 @@
 {
   "season": 2026,
-  "data_updated": "2026-12-19T15:42:42+00:00",
-  "completed_games": 209,
+  "data_updated": "2026-12-20T15:58:13+00:00",
+  "completed_games": 211,
   "model": "logreg",
   "simulations": 100000,
   "seed": 1961,
-  "seconds": 5.49,
-  "trained_through": "2026-12-17",
+  "seconds": 8.31,
+  "trained_through": "2026-12-19",
   "checks": {
     "champion_sum": 0.9999999999999999,
-    "super_bowl_sum": 1.9999999999999996,
+    "super_bowl_sum": 2.0,
     "playoff_sum": 14.0
   }
 }
